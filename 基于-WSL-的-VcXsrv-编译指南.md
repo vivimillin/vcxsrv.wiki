@@ -10,8 +10,8 @@
 
 | 对比项 | Docker 方案 | WSL 方案 |
 | --- | --- | --- |
-| **宿主机需安装** | Docker Desktop | VS2022 + git + perl + nasm + python + nsis + GnuWin32 |
-| **宿主机无需安装** | VS/Cygwin/Perl/NSIS/Python（全部在容器内） | Docker |
+| **主机需安装** | Docker Desktop | VS2022 + git + perl + nasm + python + nsis + GnuWin32 |
+| **主机无需安装** | VS/Cygwin/Perl/NSIS/Python（全部在容器内） | Docker |
 | **系统功能变更** | 需启用 Hyper-V + Containers（需重启） | 无需  |
 | **C 盘占用** | **~50 GB**（Docker Windows 容器镜像只能存 C 盘） | ~10 GB |
 | **源码占用（可在 D 盘）** | 源码及编译文件 ~5 GB | 源码及编译文件 ~5 GB |
