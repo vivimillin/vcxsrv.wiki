@@ -1,6 +1,6 @@
 # 基于 WSL 的 VcXsrv 编译指南
 
-> **Building VcXsrv on WSL**
+> 使用 Windows Subsystem for Linux 构建 VcXsrv（Windows X 服务器）的编译指南 —— **不改动**源码或构建脚本，fork 保持**干净**，便于提交 pull request
 
 ---
 
