@@ -1,6 +1,6 @@
 # Building VcXsrv on WSL
 
-> A step-by-step guide for building VcXsrv (X Server for Windows) using the Windows Subsystem for Linux.
+> A step-by-step guide for building VcXsrv (X Server for Windows) using the Windows Subsystem for Linux — **no modification** on source code or build scripts, keeping your fork **clean** for pull requests.
 
 ---
 
