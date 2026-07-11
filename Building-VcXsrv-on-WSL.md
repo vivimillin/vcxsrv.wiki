@@ -12,7 +12,6 @@ The WSL build method is recommended as it is more lightweight. The upstream sour
 | Comparison Item | Docker Method | WSL Method |
 | --- | --- | --- |
 | **Required on host** | Docker Desktop | VS2022 + git + perl + nasm + python + nsis + GnuWin32 |
-| **Not required on host** | VS/Cygwin/Perl/NSIS/Python (all in container) | Docker |
 | **System changes** | Requires Hyper-V + Containers (reboot needed) | None |
 | **C: drive usage** | **~50 GB** (Docker Windows container images restricted to C:) | ~10 GB |
 | **Source code (can be on D:)** | Source + build output ~5 GB | Source + build output ~5 GB |
