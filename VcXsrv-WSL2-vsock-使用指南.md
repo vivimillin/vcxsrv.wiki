@@ -9,44 +9,49 @@
 
 ### 为什么用 vsock
 
-|     | TCP 路径（现状） | vsock 路径 |
-| --- | --- | --- |
-| 延迟  | 经 WSL2 localhost 转发器，鼠标密集事件下有明显卡顿 | 直通，显著更低 |
-| 睡眠/唤醒、VPN 切换 | 连接可能断 | 不受影响 |
-| 防火墙 | 可能弹窗要求放行 | 不经过网络栈，无弹窗 |
-| 配置  | 需要查宿主机 IP / 开 localhostForwarding | `DISPLAY=:0` 即可 |
+|              | TCP 路径（现状）                        | vsock 路径        |
+| ------------ | --------------------------------- | --------------- |
+| 延迟           | 经 WSL2 localhost 转发器，鼠标密集事件下有明显卡顿 | 直通，显著更低         |
+| 睡眠/唤醒、VPN 切换 | 连接可能断                             | 不受影响            |
+| 防火墙          | 可能弹窗要求放行                          | 不经过网络栈，无弹窗      |
+| 配置           | 需要查宿主机 IP / 开 localhostForwarding | `DISPLAY=:0` 即可 |
 
 ### 快速上手（3 步）
 
 前提：WSL2（Store 版 WSL 2.0+）、socat ≥ 1.7.4（`sudo apt install socat`）。
 
 1. Windows 侧启动 VcXsrv，加 `-vsock`：
-  
-  ```
-  vcxsrv.exe :0 -multiwindow -clipboard -vsock
-  ```
-  
-  启动日志（`%TEMP%\VCXSrv.0.log`）应出现：
-  
-  ```
-  winVsock: WSL2 VM xxxxxxxx-xxxx-... detected, vsock listener enabled
-  ```
-  
+   
+   ```
+   vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock
+   ```
+   
+   **方式 B（XLaunch 配置）**：不用命令行的话，编辑 config.xlaunch，
+   在 `<XLaunch ...>` 里加 `ExtraParams="-vsock"`，快捷方式保持
+   `xlaunch.exe -run config.xlaunch` 不变即可（向导里对应 "Additional
+   parameters for VcXsrv" 输入框）。
+   
+   启动日志（`%TEMP%\VCXSrv.0.log`）应出现：
+   
+   ```
+   winVsock: WSL2 VM xxxxxxxx-xxxx-... detected, vsock listener enabled
+   ```
+
 2. WSL2 里起转发（一条命令）：
-  
-  ```bash
-  socat UNIX-LISTEN:/tmp/.X11-unix/X0,fork,mode=777 VSOCK-CONNECT:2:106000 &
-  ```
-  
-  - `2` = `VMADDR_CID_HOST`，表示"宿主机"（guest 侧不需要知道任何 GUID）
-  - `106000` = vsock 端口，约定为 106000 + display 号（`:0` → 106000，`:1` → 106001）
+   
+   ```bash
+   socat UNIX-LISTEN:/tmp/.X11-unix/X0,fork,mode=777 VSOCK-CONNECT:2:106000 &
+   ```
+   
+   - `2` = `VMADDR_CID_HOST`，表示"宿主机"（guest 侧不需要知道任何 GUID）
+   - `106000` = vsock 端口，约定为 106000 + display 号（`:0` → 106000，`:1` → 106001）
+
 3. 运行 X 程序：
-  
-  ```bash
-  export DISPLAY=:0
-  xeyes
-  ```
-  
+   
+   ```bash
+   export DISPLAY=:0
+   xeyes
+   ```
 
 验证走的是 vsock：程序运行期间执行 `ss --vsock | grep '2:106000'`，
 应看到一条 `ESTAB` 连接。
@@ -107,12 +112,12 @@ socat UNIX-LISTEN:/tmp/.X11-unix/X0,fork,mode=777 \
 
 ### 手动模式（不需要 -vsock 的场景）
 
-| 目的  | 参数  |
-| --- | --- |
+| 目的               | 参数                                                            |
+| ---------------- | ------------------------------------------------------------- |
 | 绑定指定 VM（手动 GUID） | `-vmid {GUID}`（GUID 取 `wsl.exe -- wslinfo --vm-id`，**花括号必须**） |
-| 改 vsock 基础端口 | `-vsockport 6000`（则 :0 → 6000，:1 → 6001） |
-| 服务普通 Hyper-V VM | `-listen hyperv`（wildcard 绑定；普通 VM 可匹配，WSL2 不行） |
-| 完全关闭 vsock | `-novsock`（默认即关闭，无需显式） |
+| 改 vsock 基础端口     | `-vsockport 6000`（则 :0 → 6000，:1 → 6001）                      |
+| 服务普通 Hyper-V VM  | `-listen hyperv`（wildcard 绑定；普通 VM 可匹配，WSL2 不行）               |
+| 完全关闭 vsock       | `-novsock`（默认即关闭，无需显式）                                        |
 
 普通 Hyper-V VM 的补充说明：guest 连 host 的服务 GUID，按微软惯例需在 host
 注册表 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Virtualization\GuestCommunicationServices\<GUID>`
@@ -137,9 +142,9 @@ socat UNIX-LISTEN:/tmp/.X11-unix/X0,fork,mode=777 \
 
 ### 故障排查
 
-| 现象  | 检查  |
-| --- | --- |
-| `Can't open display: :0` | socat 是否在跑（`pgrep -a socat`）；DISPLAY 是否对应 socat 建的 socket（X0 ↔ `:0`）；删残留 `rm -f /tmp/.X11-unix/X0` 重启 socat |
-| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-vsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-vsock 会自动重绑，等 2–4 秒） |
-| 不确定走的哪条路 | 程序运行中 `ss --vsock \\| grep '2:106000'` 应有 ESTAB；或用 `-nolisten tcp` 启动 VcXsrv 做排除法 |
-| 完全没日志行 | 日志在 `%TEMP%\VCXSrv.<display>.log`；确认 WSL 在跑（任务管理器应有 "Vmmem WSL" 进程） |
+| 现象                                                  | 检查                                                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `Can't open display: :0`                            | socat 是否在跑（`pgrep -a socat`）；DISPLAY 是否对应 socat 建的 socket（X0 ↔ `:0`）；删残留 `rm -f /tmp/.X11-unix/X0` 重启 socat |
+| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-vsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-vsock 会自动重绑，等 2–4 秒）                              |
+| 不确定走的哪条路                                            | 程序运行中 `ss --vsock \| grep '2:106000'` 应有 ESTAB；或用 `-nolisten tcp` 启动 VcXsrv 做排除法                            |
+| 完全没日志行                                              | 日志在 `%TEMP%\VCXSrv.<display>.log`；确认 WSL 在跑（任务管理器应有 "Vmmem WSL" 进程）                                         |
