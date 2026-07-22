@@ -174,6 +174,11 @@ Ordering note: `dix/main.c` runs `OsVendorPreInit` (line ~195) **before**
 `CreateWellKnownSockets` (line ~211), so a VM id set here is picked up by
 the initial bind.
 
+Canonical startup: `vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock`.
+XLaunch users can equivalently set `ExtraParams="-vsock"` in
+config.xlaunch (the wizard's "Additional parameters for VcXsrv" box); the
+shortcut stays `xlaunch.exe -run config.xlaunch`.
+
 ### 5.2 Runtime Rebind (`os/connection.c`)
 
 xtrans has no usable `ResetListener` for the socket family, so
