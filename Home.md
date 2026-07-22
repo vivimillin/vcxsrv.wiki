@@ -8,7 +8,9 @@ Welcome to the vcxsrv wiki!
 
 ---
 
-## VcXsrv WSL2 vsock User Guide
+## User Guide:
+
+### VcXsrv WSL2 vsock
 
 - English: [[VcXsrv WSL2 vsock User Guide]]
 
@@ -16,13 +18,15 @@ Welcome to the vcxsrv wiki!
 
 ---
 
-## `feature/raw-input-mouse` Implementation Notes
+## Implementation Notes:
+
+### `feature/raw-input-mouse` Implementation Notes
 
 - English: [[VcXsrv SDL2 Relative Mouse Mode Fix]]
 
 - Chinese: [[VcXsrv SDL2 Relative Mouse Mode 修复]]
 
-## `feature/vsock-wsl2` Implementation Notes
+### `feature/vsock-wsl2` Implementation Notes
 
 - English: [[]]
 
