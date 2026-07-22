@@ -9,12 +9,12 @@ vsock, replacing the default NAT / localhost-forwarded TCP path.
 
 ### Why vsock
 
-|     | TCP path (default) | vsock path |
-| --- | --- | --- |
-| Latency | Via the WSL2 localhost relay; noticeable stutter with mouse-heavy event streams | Direct, significantly lower |
-| Sleep/resume, VPN changes | Connections may drop | Unaffected |
-| Firewall | May trigger allow prompts | No network stack involved, no prompts |
-| Setup | Look up host IP / enable localhostForwarding | Just `DISPLAY=:0` |
+|                           | TCP path (default)                                                              | vsock path                            |
+| ------------------------- | ------------------------------------------------------------------------------- | ------------------------------------- |
+| Latency                   | Via the WSL2 localhost relay; noticeable stutter with mouse-heavy event streams | Direct, significantly lower           |
+| Sleep/resume, VPN changes | Connections may drop                                                            | Unaffected                            |
+| Firewall                  | May trigger allow prompts                                                       | No network stack involved, no prompts |
+| Setup                     | Look up host IP / enable localhostForwarding                                    | Just `DISPLAY=:0`                     |
 
 ### Quick start (3 steps)
 
@@ -22,34 +22,39 @@ Prerequisites: WSL2 (Store WSL 2.0+), socat >= 1.7.4
 (`sudo apt install socat`).
 
 1. Start VcXsrv on Windows with `-vsock`:
-  
-  ```
-  vcxsrv.exe :0 -multiwindow -clipboard -vsock
-  ```
-  
-  The log (`%TEMP%\VCXSrv.0.log`) should show:
-  
-  ```
-  winVsock: WSL2 VM xxxxxxxx-xxxx-... detected, vsock listener enabled
-  ```
-  
+   
+   ```
+   vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock
+   ```
+   
+   **Alternative (XLaunch config)**: instead of the command line, edit
+   config.xlaunch and add `ExtraParams="-vsock"` to the `<XLaunch ...>`
+   element; keep the shortcut as `xlaunch.exe -run config.xlaunch`
+   (equivalent to the "Additional parameters for VcXsrv" box in the wizard).
+   
+   The log (`%TEMP%\VCXSrv.0.log`) should show:
+   
+   ```
+   winVsock: WSL2 VM xxxxxxxx-xxxx-... detected, vsock listener enabled
+   ```
+
 2. In WSL2, start the relay (one command):
-  
-  ```bash
-  socat UNIX-LISTEN:/tmp/.X11-unix/X0,fork,mode=777 VSOCK-CONNECT:2:106000 &
-  ```
-  
-  - `2` = `VMADDR_CID_HOST`, i.e. "the host" (the guest side never needs
-    to know any VM GUID)
-  - `106000` = the vsock port, by convention 106000 + display number
-    (`:0` → 106000, `:1` → 106001)
+   
+   ```bash
+   socat UNIX-LISTEN:/tmp/.X11-unix/X0,fork,mode=777 VSOCK-CONNECT:2:106000 &
+   ```
+   
+   - `2` = `VMADDR_CID_HOST`, i.e. "the host" (the guest side never needs
+     to know any VM GUID)
+   - `106000` = the vsock port, by convention 106000 + display number
+     (`:0` → 106000, `:1` → 106001)
+
 3. Run X programs:
-  
-  ```bash
-  export DISPLAY=:0
-  xeyes
-  ```
-  
+   
+   ```bash
+   export DISPLAY=:0
+   xeyes
+   ```
 
 To verify you are really on vsock: while the app is running, run
 `ss --vsock | grep '2:106000'` — you should see an `ESTAB` connection.
@@ -114,12 +119,12 @@ Either:
 
 ### Manual mode (when not using -vsock)
 
-| Goal | Option |
-| --- | --- |
+| Goal                             | Option                                                                        |
+| -------------------------------- | ----------------------------------------------------------------------------- |
 | Bind a specific VM (manual GUID) | `-vmid {GUID}` (get it via `wsl.exe -- wslinfo --vm-id`; **braces required**) |
-| Change the vsock base port | `-vsockport 6000` (then :0 → 6000, :1 → 6001) |
-| Serve regular Hyper-V VMs | `-listen hyperv` (wildcard bind; works for regular VMs, not for WSL2) |
-| Disable vsock entirely | `-novsock` (this is the default; no need to pass it) |
+| Change the vsock base port       | `-vsockport 6000` (then :0 → 6000, :1 → 6001)                                 |
+| Serve regular Hyper-V VMs        | `-listen hyperv` (wildcard bind; works for regular VMs, not for WSL2)         |
+| Disable vsock entirely           | `-novsock` (this is the default; no need to pass it)                          |
 
 For regular Hyper-V VMs: by Microsoft convention, a guest connecting to a
 host service GUID normally requires the service to be registered in the host
@@ -153,9 +158,9 @@ services are accepted depends on the host configuration — test it.
 
 ### Troubleshooting
 
-| Symptom | What to check |
-| --- | --- |
-| `Can't open display: :0` | Is socat running (`pgrep -a socat`)? Does DISPLAY match the socket socat created (X0 ↔ `:0`)? Remove the stale socket (`rm -f /tmp/.X11-unix/X0`) and restart socat |
-| socat `connect ... cid:2 port:106000 ... timed out` | Was VcXsrv started with `-vsock`? Is the VM id line in the log? After a WSL restart the old GUID is stale (`-vsock` rebinds automatically — wait 2–4 seconds) |
-| Not sure which path you are on | While the app runs, `ss --vsock \\| grep '2:106000'` should show ESTAB; or start VcXsrv with `-nolisten tcp` to rule TCP out |
-| No log lines at all | The log is `%TEMP%\VCXSrv.<display>.log`; make sure WSL is running (Task Manager should show a "Vmmem WSL" process) |
+| Symptom                                             | What to check                                                                                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Can't open display: :0`                            | Is socat running (`pgrep -a socat`)? Does DISPLAY match the socket socat created (X0 ↔ `:0`)? Remove the stale socket (`rm -f /tmp/.X11-unix/X0`) and restart socat |
+| socat `connect ... cid:2 port:106000 ... timed out` | Was VcXsrv started with `-vsock`? Is the VM id line in the log? After a WSL restart the old GUID is stale (`-vsock` rebinds automatically — wait 2–4 seconds)       |
+| Not sure which path you are on                      | While the app runs, `ss --vsock \| grep '2:106000'` should show ESTAB; or start VcXsrv with `-nolisten tcp` to rule TCP out                                         |
+| No log lines at all                                 | The log is `%TEMP%\VCXSrv.<display>.log`; make sure WSL is running (Task Manager should show a "Vmmem WSL" process)                                                 |
