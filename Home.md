@@ -28,6 +28,6 @@ Welcome to the vcxsrv wiki!
 
 ### `feature/vsock-wsl2` Implementation Notes
 
-- English: [[]]
+- English: [[VcXsrv WSL2 vsock Fix]]
 
-- Chinese: [[]]
+- Chinese: [[VcXsrv WSL2 vsock 修复]]
