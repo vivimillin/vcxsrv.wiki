@@ -164,6 +164,11 @@ WSL2（用户跑一条 socat）                  Windows 宿主
 ~211 行的 `CreateWellKnownSockets`，因此此处设置的 VM id 会被首次绑定
 采用。
 
+标准启动命令：`vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock`。
+XLaunch 用户可等价地在 config.xlaunch 里设置 `ExtraParams="-vsock"`
+（即向导的 "Additional parameters for VcXsrv" 输入框），快捷方式保持
+`xlaunch.exe -run config.xlaunch` 不变。
+
 ### 5.2 运行期重绑（`os/connection.c`）
 
 xtrans 的 socket 族没有可用的 `ResetListener`，故
