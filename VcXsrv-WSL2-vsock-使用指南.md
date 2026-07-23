@@ -128,6 +128,6 @@ WantedBy=multi-user.target
 | 现象                                                  | 检查                                                                                                          |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `Can't open display: :0`                            | socat 是否在跑（`pgrep -a socat`）；DISPLAY 是否对应 socat 建的 socket（X0 ↔ `:0`）；删残留 `rm -f /tmp/.X11-unix/X0` 重启 socat |
-| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-vsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-vsock 会自动重绑，等 2–4 秒）                              |
+| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-vsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-vsock 会自动重绑，等 0.5–1 秒）                              |
 | 不确定走的哪条路                                            | 程序运行中 `ss --vsock \| grep '2:106000'` 应有 ESTAB；或用 `-nolisten tcp` 启动 VcXsrv 做排除法                            |
 | 完全没日志行                                              | 日志在 `%TEMP%\VCXSrv.<display>.log`；确认 WSL 在跑（任务管理器应有 "Vmmem WSL" 进程）                                         |
