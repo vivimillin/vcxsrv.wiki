@@ -46,14 +46,16 @@
    xeyes
    ```
 
-> **验证**：如果走的是 vsock：程序运行期间执行 `ss --vsock | grep '2:106000'`，
-应看到一条 `ESTAB` 连接。
+> **验证**：<br>
+> 如果走的是 vsock：程序运行期间执行 `ss --vsock | grep '2:106000'`，
+应看到一条 `ESTAB` 连接。<br>
+> 启动日志（`%TEMP%\VCXSrv.0.log`）应出现：`winVsock: WSL2 VM xxxxxxxx-xxxx-... detected, vsock listener enabled`
 
 ### 三、启动配置
 
 socat 需要随 WSL 启动。两种方式任选：
 
-- **简单方式（~/.bashrc 或 /etc/profile.d/x11vsock.sh）：**
+- **.bashrc 简单方式：**
 
 ```bash
 if ! pgrep -f "VSOCK-CONNECT:2:106000" >/dev/null; then
@@ -87,9 +89,9 @@ WantedBy=multi-user.target
 
 然后，`sudo systemctl enable --now x11vsock`，并在 /etc/profile.d 里 `export DISPLAY=:0`。
 
-### 四、可能问题：WSLg 冲突
+### 四、可能遇到：/tmp/.X11-unix/X0 被 WSLg 占用
 
-启用了 WSLg 的机器上 `/tmp/.X11-unix/X0` 被 WSLg 占用。禁用 WSLg 或者 VcXsrv 换个端口即可：
+启用了 WSLg 的机器上 `/tmp/.X11-unix/X0` 被 WSLg 占用。VcXsrv 换个端口，或者禁用 WSLg 即可：
 
 - VcXsrv 换 display 启动（如 `:1`），socat 用 `UNIX-LISTEN:.../X1` + `VSOCK-CONNECT:2:106001`，`export DISPLAY=:1`
 - 或关闭 WSLg（`.wslconfig` 里 `guiApplications=false`）
