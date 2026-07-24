@@ -88,12 +88,12 @@ The hyperv listener was created on every machine by default:
 ## 2. Fix Principles
 
 Keep the generic transport generic; add a small WSL2 convenience layer on
-top, all opt-in via a single `-vsock` flag:
+top, all opt-in via a single `-wslvsock` flag:
 
 ```
 WSL2 (user runs one socat)                 Windows host
 +------------------------+                +-------------------------------+
-| X app  DISPLAY=:0      |                | vcxsrv.exe -vsock             |
+| X app  DISPLAY=:0      |                | vcxsrv.exe -wslvsock             |
 |  | unix /tmp/.X11-unix/X0               |  OsVendorPreInit:             |
 |  v                     |   AF_VSOCK     |   wslinfo --vm-id -> bind     |
 | socat ... VSOCK-CONNECT:2:106000 <----> |  xtrans hyperv listener       |
@@ -108,8 +108,8 @@ WSL2 (user runs one socat)                 Windows host
 Three commits, three separable layers:
 
 1. **xtrans bug fix** (display offset): `:0` keeps 106000, `:1` gets 106001
-2. **`-vsock` auto-configuration**: preinit binds the current WSL2 VM id,
-   unprivileged; default (no `-vsock`/`-vmid`/`-listen hyperv`) is now
+2. **`-wslvsock` auto-configuration**: preinit binds the current WSL2 VM id,
+   unprivileged; default (no `-wslvsock`/`-vmid`/`-listen hyperv`) is now
    *not* to listen at all
 3. **Self-healing watcher**: worker thread watches the VM *instance*
    (free), main-thread timer rebinds only when it changed
@@ -122,7 +122,7 @@ Three commits, three separable layers:
 | `xorg-server/hw/xwin/winvsock.c` | **New.** `winVsockPreInit` + watcher (worker + OsTimer) |
 | `xorg-server/os/connection.c` | `HyperVRebindListener()` (WIN32+HYPERV only): tear down + recreate the hyperv listener at runtime |
 | `xorg-server/hw/xwin/InitOutput.c` | Call sites (OsVendorPreInit, end of InitOutput) + `-help` text |
-| `xorg-server/hw/xwin/winprocarg.c` | `-vsock` / `-novsock` parsing |
+| `xorg-server/hw/xwin/winprocarg.c` | `-wslvsock` / `-nowslvsock` parsing |
 | `xorg-server/hw/xwin/winglobals.{c,h}` | `Bool g_fVsock = FALSE;` |
 | `xorg-server/hw/xwin/win.h` | Two prototypes |
 | `xorg-server/hw/xwin/makefile`, `meson.build` | Build wiring |
@@ -152,17 +152,17 @@ Three commits, three separable layers:
 
 ---
 
-## 5. Step Two: `-vsock` Feature
+## 5. Step Two: `-wslvsock` Feature
 
 ### 5.1 Startup Path (`OsVendorPreInit`, before listeners are created)
 
 `winVsockPreInit(argc, argv)` in `winvsock.c`:
 
-1. **Not `-vsock`**: unless the user passed `-vmid` or `-listen hyperv`,
+1. **Not `-wslvsock`**: unless the user passed `-vmid` or `-listen hyperv`,
    call `_XSERVTransNoListen("hyperv")` (closes the default wildcard
    listener) and return.
-2. **`-vsock` with `-vmid`**: manual mode wins; log and return.
-3. **`-vsock`**: if a `vmmemWSL` process exists, query the VM id via
+2. **`-wslvsock` with `-vmid`**: manual mode wins; log and return.
+3. **`-wslvsock`**: if a `vmmemWSL` process exists, query the VM id via
    `wsl.exe -- wslinfo --vm-id` (captured through a pipe, `CREATE_NO_WINDOW`,
    5 s timeout), validate the 36-char GUID strictly, then
    `_XSERVTransSetHyperVVmId("{guid}")`.
@@ -174,8 +174,8 @@ Ordering note: `dix/main.c` runs `OsVendorPreInit` (line ~195) **before**
 `CreateWellKnownSockets` (line ~211), so a VM id set here is picked up by
 the initial bind.
 
-Canonical startup: `vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock`.
-XLaunch users can equivalently set `ExtraParams="-vsock"` in
+Canonical startup: `vcxsrv.exe :0 -multiwindow -clipboard -wgl -wslvsock`.
+XLaunch users can equivalently set `ExtraParams="-wslvsock"` in
 config.xlaunch (the wizard's "Additional parameters for VcXsrv" box); the
 shortcut stays `xlaunch.exe -run config.xlaunch`.
 
@@ -312,7 +312,7 @@ SourceForge (chosen deliberately: vsock ports are 32-bit, not limited to
 
 Default-on wildcard listening was a security surface (any local VM treated
 as `FamilyLocal`, no cookie) and produced log noise on non-Hyper-V hosts.
-Default is now silent; `-vsock` / `-vmid` / `-listen hyperv` are the three
+Default is now silent; `-wslvsock` / `-vmid` / `-listen hyperv` are the three
 explicit ways in.
 
 ### 7.7 Trust Model of vsock Clients
@@ -335,8 +335,8 @@ line makes the WSL-restart race practically invisible to users.
 | -------- | ------ |
 | Many X clients, one server, one port | Native listen/accept fan-out, always worked |
 | Two servers (`:0`, `:1`) | 106000/106001 after the offset fix; second instance should use `-noclipboard` |
-| WSL2 + regular VM simultaneously | Not possible with one listener (single `VmId`); workaround: two instances (`-vsock` + `-listen hyperv`) |
-| WSL1 | No VM layer; `-vsock` degrades silently to TCP |
+| WSL2 + regular VM simultaneously | Not possible with one listener (single `VmId`); workaround: two instances (`-wslvsock` + `-listen hyperv`) |
+| WSL1 | No VM layer; `-wslvsock` degrades silently to TCP |
 
 ---
 
@@ -347,10 +347,10 @@ Windows 11 + Store WSL2 (Ubuntu):
 
 | # | Test | Result |
 | - | ---- | ------ |
-| 1 | `vcxsrv :11 -vsock` with WSL2 running | Log shows `winVsock: WSL2 VM <guid> detected, vsock listener enabled` |
+| 1 | `vcxsrv :11 -wslvsock` with WSL2 running | Log shows `winVsock: WSL2 VM <guid> detected, vsock listener enabled` |
 | 2 | socat `UNIX-LISTEN:X11 → VSOCK-CONNECT:2:106011` + X11 handshake | `SUCCESS` (status 1) |
 | 3 | `DISPLAY=:11 xeyes` | Renders; `ss --vsock` shows `ESTAB … 2:106011` while running |
-| 4 | Two instances `:11`/`:12`, both `-vsock` | 106011/106012 both connectable (offset fix) |
+| 4 | Two instances `:11`/`:12`, both `-wslvsock` | 106011/106012 both connectable (offset fix) |
 | 5 | Default (no flags) | vsock connect times out; TCP 6012 LISTENING (regression-free) |
 | 6 | WSL VM restarted while servers kept running | Both instances logged `vsock listener rebound to WSL2 VM <new-guid>`; clients reconnected successfully |
 | 7 | Post-optimization smoke test | Build clean (0 warnings); bind + xeyes + `ESTAB` all pass |
@@ -359,6 +359,6 @@ Useful verification one-liners:
 
 ```bash
 ss --vsock | grep '2:106000'      # live vsock connections (run while app is up)
-vcxsrv.exe :0 -vsock -nolisten tcp -nolisten inet -nolisten inet6
+vcxsrv.exe :0 -wslvsock -nolisten tcp -nolisten inet -nolisten inet6
                                   # elimination proof: if X works, it must be vsock
 ```
