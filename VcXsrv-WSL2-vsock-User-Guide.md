@@ -20,14 +20,14 @@ vsock, replacing the default NAT / localhost-forwarded TCP path.
 Prerequisites: WSL2 (Store WSL 2.0+), socat >= 1.7.4
 (`sudo apt install socat`).
 
-1. Start VcXsrv on Windows **directly from the command line**, adding `-vsock`:
+1. Start VcXsrv on Windows **directly from the command line**, adding `-wslvsock`:
    
    ```
-   vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock
+   vcxsrv.exe :0 -multiwindow -clipboard -wgl -wslvsock
    ```
    
    **Alternative (XLaunch config)**: if you prefer not to use the command
-   line, edit config.xlaunch and add `ExtraParams="-vsock"` to the
+   line, edit config.xlaunch and add `ExtraParams="-wslvsock"` to the
    `<XLaunch ...>` element (this corresponds to the "Additional parameters
    for VcXsrv" box in the wizard); keep the shortcut as
    `xlaunch.exe -run config.xlaunch`.
@@ -113,7 +113,7 @@ start VcXsrv on a different display, or disable WSLg:
 | Bind a specific VM (manual GUID) | `-vmid {GUID}` (get the GUID via `wsl.exe -- wslinfo --vm-id`; **braces required**) |
 | Change the vsock base port       | `-vsockport 6000` (then :0 → 6000, :1 → 6001)                                 |
 | Serve regular Hyper-V VMs        | `-listen hyperv` (wildcard bind; works for regular VMs, not for WSL2)         |
-| Disable vsock entirely           | `-novsock` (this is the default; no need to pass it)                          |
+| Disable vsock entirely           | `-nowslvsock` (this is the default; no need to pass it)                          |
 
 For regular Hyper-V VMs: by Microsoft convention, a guest connecting to a
 host service GUID normally requires the service to be registered in the host
@@ -131,13 +131,13 @@ services are accepted depends on the host configuration — test it.
 - **No cookie**: vsock connections are treated as local clients (same trust
   level as 127.0.0.1); MIT-MAGIC-COOKIE is not required by default. Only
   the single bound VM can reach the listener.
-- **WSL1**: has no VM layer and does not support vsock; `-vsock` simply
+- **WSL1**: has no VM layer and does not support vsock; `-wslvsock` simply
   falls back to TCP silently — no error.
-- **Multiple instances**: `vcxsrv :0 -vsock` and `vcxsrv :1 -vsock` bind
+- **Multiple instances**: `vcxsrv :0 -wslvsock` and `vcxsrv :1 -wslvsock` bind
   106000/106001 respectively; use X0/X1 socats on the WSL side. Give the
   second instance `-noclipboard` to avoid clipboard contention. Two
   instances can also serve WSL2 and a regular VM separately (one with
-  `-vsock`, one with `-listen hyperv`).
+  `-wslvsock`, one with `-listen hyperv`).
 - **Running vcxsrv as a different user**: the automatic VM id query sees
   that user's WSL instance.
 
@@ -146,6 +146,6 @@ services are accepted depends on the host configuration — test it.
 | Symptom                                             | What to check                                                                                                                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Can't open display: :0`                            | Is socat running (`pgrep -a socat`)? Does DISPLAY match the socket socat created (X0 ↔ `:0`)? Remove the stale socket (`rm -f /tmp/.X11-unix/X0`) and restart socat |
-| socat `connect ... cid:2 port:106000 ... timed out` | Was VcXsrv started with `-vsock`? Is the VM id line in the log? After a WSL restart the old GUID is stale (`-vsock` rebinds automatically — wait 0.5–1 seconds)       |
+| socat `connect ... cid:2 port:106000 ... timed out` | Was VcXsrv started with `-wslvsock`? Is the VM id line in the log? After a WSL restart the old GUID is stale (`-wslvsock` rebinds automatically — wait 0.5–1 seconds)       |
 | Not sure which path you are on                      | While the app runs, `ss --vsock \| grep '2:106000'` should show ESTAB; or start VcXsrv with `-nolisten tcp` to rule TCP out                                         |
 | No log lines at all                                 | The log is `%TEMP%\VCXSrv.<display>.log`; make sure WSL is running (Task Manager should show a "Vmmem WSL" process)                                                 |
