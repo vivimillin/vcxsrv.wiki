@@ -81,13 +81,13 @@ hyperv 监听此前在每台机器上默认创建：
 
 ## 2. 修复原则
 
-通用传输层保持通用；在其上加一个 WSL2 便利层，全部经单一 `-vsock`
+通用传输层保持通用；在其上加一个 WSL2 便利层，全部经单一 `-wslvsock`
 开关启用：
 
 ```
 WSL2（用户跑一条 socat）                  Windows 宿主
 +------------------------+                +-------------------------------+
-| X 程序  DISPLAY=:0     |                | vcxsrv.exe -vsock             |
+| X 程序  DISPLAY=:0     |                | vcxsrv.exe -wslvsock             |
 |  | unix /tmp/.X11-unix/X0               |  OsVendorPreInit:             |
 |  v                     |   AF_VSOCK     |   wslinfo --vm-id → 绑定      |
 | socat … VSOCK-CONNECT:2:106000 <------> |  xtrans hyperv listener       |
@@ -102,8 +102,8 @@ WSL2（用户跑一条 socat）                  Windows 宿主
 三个提交，三个可分离的层次：
 
 1. **xtrans bug 修复**（display 偏移）：`:0` 保持 106000，`:1` 得 106001
-2. **`-vsock` 自动配置**：preinit 免管理员绑定当前 WSL2 VM id；默认
-   （无 `-vsock`/`-vmid`/`-listen hyperv`）改为**不监听**
+2. **`-wslvsock` 自动配置**：preinit 免管理员绑定当前 WSL2 VM id；默认
+   （无 `-wslvsock`/`-vmid`/`-listen hyperv`）改为**不监听**
 3. **自愈 watcher**：worker 线程监视 VM *实例*（零成本），主线程计时器
    仅在实例变化时重绑
 
@@ -115,7 +115,7 @@ WSL2（用户跑一条 socat）                  Windows 宿主
 | `xorg-server/hw/xwin/winvsock.c` | **新增。** `winVsockPreInit` + watcher（worker + OsTimer） |
 | `xorg-server/os/connection.c` | `HyperVRebindListener()`（仅 WIN32+HYPERV）：运行期拆除并重建 hyperv 监听 |
 | `xorg-server/hw/xwin/InitOutput.c` | 调用点（OsVendorPreInit、InitOutput 末尾）+ `-help` 文本 |
-| `xorg-server/hw/xwin/winprocarg.c` | `-vsock` / `-novsock` 解析 |
+| `xorg-server/hw/xwin/winprocarg.c` | `-wslvsock` / `-nowslvsock` 解析 |
 | `xorg-server/hw/xwin/winglobals.{c,h}` | `Bool g_fVsock = FALSE;` |
 | `xorg-server/hw/xwin/win.h` | 两个原型 |
 | `xorg-server/hw/xwin/makefile`、`meson.build` | 构建接线 |
@@ -144,16 +144,16 @@ WSL2（用户跑一条 socat）                  Windows 宿主
 
 ---
 
-## 5. 第二步：`-vsock` 特性
+## 5. 第二步：`-wslvsock` 特性
 
 ### 5.1 启动路径（`OsVendorPreInit`，在监听创建之前）
 
 `winvsock.c` 的 `winVsockPreInit(argc, argv)`：
 
-1. **无 `-vsock`**：除非用户传了 `-vmid` 或 `-listen hyperv`，调用
+1. **无 `-wslvsock`**：除非用户传了 `-vmid` 或 `-listen hyperv`，调用
    `_XSERVTransNoListen("hyperv")`（关掉默认 wildcard 监听）并返回。
-2. **`-vsock` 且有 `-vmid`**：手动模式优先；记日志并返回。
-3. **`-vsock`**：若存在 `vmmemWSL` 进程，经
+2. **`-wslvsock` 且有 `-vmid`**：手动模式优先；记日志并返回。
+3. **`-wslvsock`**：若存在 `vmmemWSL` 进程，经
    `wsl.exe -- wslinfo --vm-id` 查询 VM id（管道捕获、`CREATE_NO_WINDOW`、
    5 秒超时），严格校验 36 字符 GUID，然后
    `_XSERVTransSetHyperVVmId("{guid}")`。
@@ -164,8 +164,8 @@ WSL2（用户跑一条 socat）                  Windows 宿主
 ~211 行的 `CreateWellKnownSockets`，因此此处设置的 VM id 会被首次绑定
 采用。
 
-标准启动命令：`vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock`。
-XLaunch 用户可等价地在 config.xlaunch 里设置 `ExtraParams="-vsock"`
+标准启动命令：`vcxsrv.exe :0 -multiwindow -clipboard -wgl -wslvsock`。
+XLaunch 用户可等价地在 config.xlaunch 里设置 `ExtraParams="-wslvsock"`
 （即向导的 "Additional parameters for VcXsrv" 输入框），快捷方式保持
 `xlaunch.exe -run config.xlaunch` 不变。
 
@@ -292,7 +292,7 @@ pid 会被复用，新的 `vmmemWSL` 可能拿到旧 pid；创建时间
 
 默认开启的 wildcard 监听是一个安全暴露面（任何本地 VM 均按
 `FamilyLocal` 免 cookie 放行），且在无 Hyper-V 主机上制造日志噪音。
-现在默认静默；`-vsock` / `-vmid` / `-listen hyperv` 是三种显式入口。
+现在默认静默；`-wslvsock` / `-vmid` / `-listen hyperv` 是三种显式入口。
 
 ### 7.7 vsock 客户端的信任模型
 
@@ -312,8 +312,8 @@ socat 的 `VSOCK-CONNECT` 在 **fork 出的子进程里按客户端逐个发起*
 | ---- | ---- |
 | 多 X 客户端、单服务端、单端口 | listen/accept 天然扇出，从来没问题 |
 | 双服务端（`:0`、`:1`） | 偏移修复后 106000/106001；第二实例建议 `-noclipboard` |
-| WSL2 + 普通 VM 同时 | 单监听单 `VmId` 不支持；绕行：两个实例（`-vsock` + `-listen hyperv`） |
-| WSL1 | 无 VM 层；`-vsock` 静默回退 TCP |
+| WSL2 + 普通 VM 同时 | 单监听单 `VmId` 不支持；绕行：两个实例（`-wslvsock` + `-listen hyperv`） |
+| WSL1 | 无 VM 层；`-wslvsock` 静默回退 TCP |
 
 ---
 
@@ -323,10 +323,10 @@ socat 的 `VSOCK-CONNECT` 在 **fork 出的子进程里按客户端逐个发起*
 
 | # | 测试 | 结果 |
 | - | ---- | ---- |
-| 1 | `vcxsrv :11 -vsock`（WSL2 运行中） | 日志出现 `winVsock: WSL2 VM <guid> detected, vsock listener enabled` |
+| 1 | `vcxsrv :11 -wslvsock`（WSL2 运行中） | 日志出现 `winVsock: WSL2 VM <guid> detected, vsock listener enabled` |
 | 2 | socat `UNIX-LISTEN:X11 → VSOCK-CONNECT:2:106011` + X11 握手 | `SUCCESS`（status 1） |
 | 3 | `DISPLAY=:11 xeyes` | 正常渲染；运行期间 `ss --vsock` 显示 `ESTAB … 2:106011` |
-| 4 | 双实例 `:11`/`:12` 均 `-vsock` | 106011/106012 均可连通（偏移修复） |
+| 4 | 双实例 `:11`/`:12` 均 `-wslvsock` | 106011/106012 均可连通（偏移修复） |
 | 5 | 默认（无参数） | vsock 连接超时；TCP 6012 LISTENING（无回归） |
 | 6 | 服务端运行期间 WSL VM 真实重启 | 两实例均记录 `vsock listener rebound to WSL2 VM <new-guid>`；客户端重连成功 |
 | 7 | 优化后冒烟测试 | 构建零警告；绑定 + xeyes + `ESTAB` 全部通过 |
@@ -335,6 +335,6 @@ socat 的 `VSOCK-CONNECT` 在 **fork 出的子进程里按客户端逐个发起*
 
 ```bash
 ss --vsock | grep '2:106000'      # 查看存活 vsock 连接（须在程序运行期间）
-vcxsrv.exe :0 -vsock -nolisten tcp -nolisten inet -nolisten inet6
+vcxsrv.exe :0 -wslvsock -nolisten tcp -nolisten inet -nolisten inet6
                                   # 排除法：X 能工作则必走 vsock
 ```
