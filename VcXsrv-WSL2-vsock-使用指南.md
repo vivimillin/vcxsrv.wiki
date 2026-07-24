@@ -19,14 +19,14 @@
 
 前提：WSL2（Store 版 WSL 2.0+）、socat ≥ 1.7.4（`sudo apt install socat`）。
 
-1. Windows 侧启动 VcXsrv，**直接命令行**，加 `-vsock`：
+1. Windows 侧启动 VcXsrv，**直接命令行**，加 `-wslvsock`：
    
    ```
-   vcxsrv.exe :0 -multiwindow -clipboard -wgl -vsock
+   vcxsrv.exe :0 -multiwindow -clipboard -wgl -wslvsock
    ```
    
    **或者，用 XLaunch 配置方式启动**：不用命令行的话，编辑 config.xlaunch，
-   在 `<XLaunch ...>` 里加 `ExtraParams="-vsock"`，（对应向导里的 "Additional
+   在 `<XLaunch ...>` 里加 `ExtraParams="-wslvsock"`，（对应向导里的 "Additional
    parameters for VcXsrv" 输入框）；快捷方式保持
 `xlaunch.exe -run config.xlaunch` 不变。
 
@@ -103,7 +103,7 @@ WantedBy=multi-user.target
 | 绑定指定 VM（手动 GUID） | `-vmid {GUID}`（GUID 取 `wsl.exe -- wslinfo --vm-id`，**花括号必须**） |
 | 改 vsock 基础端口     | `-vsockport 6000`（则 :0 → 6000，:1 → 6001）                      |
 | 服务普通 Hyper-V VM  | `-listen hyperv`（wildcard 绑定；普通 VM 可匹配，WSL2 不行）               |
-| 完全关闭 vsock       | `-novsock`（默认即关闭，无需显式）                                        |
+| 完全关闭 vsock       | `-nowslvsock`（默认即关闭，无需显式）                                        |
 
 普通 Hyper-V VM 的补充说明：guest 连 host 的服务 GUID，按微软惯例需在 host
 注册表 `HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Virtualization\GuestCommunicationServices\<GUID>`
@@ -116,10 +116,10 @@ WantedBy=multi-user.target
   自动重绑到新 VM id（无需重启 VcXsrv）；socat 配 `forever,retry` 后自动重连。
 - **免 cookie**：vsock 连接按本地客户端处理（与 127.0.0.1 同级），
   默认不要求 MIT-MAGIC-COOKIE。只有绑定的那一个 VM 能到达该监听。
-- **WSL1**：无 VM 层，不支持 vsock；加 `-vsock` 也只是静默回退 TCP，不会报错。
-- **多实例**：`vcxsrv :0 -vsock` 与 `vcxsrv :1 -vsock` 分别绑 106000/106001；
+- **WSL1**：无 VM 层，不支持 vsock；加 `-wslvsock` 也只是静默回退 TCP，不会报错。
+- **多实例**：`vcxsrv :0 -wslvsock` 与 `vcxsrv :1 -wslvsock` 分别绑 106000/106001；
   WSL 侧用 X0/X1 两个 socat 对应。第二个实例建议加 `-noclipboard` 避免
-  剪贴板争抢。两个实例也可分别服务 WSL2 与普通 VM（一个 -vsock，
+  剪贴板争抢。两个实例也可分别服务 WSL2 与普通 VM（一个 -wslvsock，
   一个 -listen hyperv）。
 - **vcxsrv 以其他用户身份运行**时，程序自动查到的是该用户的 WSL 实例。
 
@@ -128,6 +128,6 @@ WantedBy=multi-user.target
 | 现象                                                  | 检查                                                                                                          |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `Can't open display: :0`                            | socat 是否在跑（`pgrep -a socat`）；DISPLAY 是否对应 socat 建的 socket（X0 ↔ `:0`）；删残留 `rm -f /tmp/.X11-unix/X0` 重启 socat |
-| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-vsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-vsock 会自动重绑，等 0.5–1 秒）                              |
+| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-wslvsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-wslvsock 会自动重绑，等 0.5–1 秒）                              |
 | 不确定走的哪条路                                            | 程序运行中 `ss --vsock \| grep '2:106000'` 应有 ESTAB；或用 `-nolisten tcp` 启动 VcXsrv 做排除法                            |
 | 完全没日志行                                              | 日志在 `%TEMP%\VCXSrv.<display>.log`；确认 WSL 在跑（任务管理器应有 "Vmmem WSL" 进程）                                         |
