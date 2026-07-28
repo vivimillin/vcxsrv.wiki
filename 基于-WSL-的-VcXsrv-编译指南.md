@@ -139,7 +139,7 @@ sudo apt install meson
 # 其自带的 Python 3.10 没有 enum.StrEnum，否则配置阶段报
 # "python3 is missing modules: strenum"。
 #（pip3 本身来自：sudo apt install python3-pip）
-pip3 install strenum
+python3 -m pip install strenum
 ```
 
 ### 2.10 安装 GnuWin32 系列工具
@@ -302,6 +302,7 @@ copy "D:\vcxsrv\xorg-server\obj64\servrelease\vcxsrv.exe" "C:\Program Files\VcXs
 ```bash
 sudo apt remove gperf
 sudo apt remove meson
+python3 -m pip uninstall strenum
 ```
 
 ### 6.3 卸载 Python 依赖包
