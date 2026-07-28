@@ -134,6 +134,12 @@ C:\Python39\python.exe -m pip install lxml mako pyyaml
 sudo apt install gawk        # 通常系统已预装
 sudo apt install gperf
 sudo apt install meson
+
+# xkeyboard-config 在 Ubuntu 22.04 上构建所需的 Python 模块：
+# 其自带的 Python 3.10 没有 enum.StrEnum，否则配置阶段报
+# "python3 is missing modules: strenum"。
+#（pip3 本身来自：sudo apt install python3-pip）
+pip3 install strenum
 ```
 
 ### 2.10 安装 GnuWin32 系列工具
@@ -180,6 +186,7 @@ which jom.exe
 which gawk
 which gperf
 which meson
+python3 -c "import strenum" && echo "strenum OK"
 
 # 8. 测试 GnuWin32 工具
 /mnt/c/gnuwin32/bin/rm.exe --version
@@ -236,6 +243,26 @@ cd ../..
 
 # 跳过依赖重新编译服务器
 ./buildall.sh 1 9 R N   # N = 只编译服务器，跳过依赖
+```
+
+### 5.2.1 注意：`xkbdata` 只会生成一次
+
+`xorg-server/xkbdata` 由 xkeyboard-config 的 meson 步骤
+（`xorg-server/xkeyboard-config/build.sh`）生成。其 mhmake 规则以
+*目录本身*为目标，因此只要目录存在就永远不会重新生成：
+若目录不完整（例如只剩 `*.dir` 目录），之后打包出的安装包都会
+携带残缺的 xkbdata，安装后启动即报：
+
+```
+(EE) XKB: Couldn't open rules file ...\xkbdata\rules\xorg
+```
+
+手动补全（或重建）后再打包：
+
+```bash
+cd xorg-server/xkeyboard-config
+./build.sh
+ls ../xkbdata/rules/xorg   # 验证
 ```
 
 ### 5.3 编译结果

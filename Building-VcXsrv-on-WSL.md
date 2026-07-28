@@ -130,6 +130,12 @@ C:\Python39\python.exe -m pip install lxml mako pyyaml
 sudo apt install gawk        # usually pre-installed
 sudo apt install gperf
 sudo apt install meson
+
+# Python module required to build xkeyboard-config on Ubuntu 22.04:
+# its Python 3.10 has no enum.StrEnum, and the xkeyboard-config build
+# fails at configure time with "python3 is missing modules: strenum".
+# (pip3 itself comes from: sudo apt install python3-pip)
+pip3 install strenum
 ```
 
 ### 2.10 Install the GnuWin32 Utilities
@@ -176,6 +182,7 @@ which jom.exe
 which gawk
 which gperf
 which meson
+python3 -c "import strenum" && echo "strenum OK"
 
 # 8. Verify GnuWin32 tools
 /mnt/c/gnuwin32/bin/rm.exe --version
@@ -232,6 +239,27 @@ cd ../..
 
 # Rebuild server only, skipping dependencies
 ./buildall.sh 1 9 R N   # N = server only
+```
+
+### 5.2.1 Note: `xkbdata` is only generated once
+
+`xorg-server/xkbdata` is produced by the xkeyboard-config meson step
+(`xorg-server/xkeyboard-config/build.sh`). Its mhmake rule keys on the
+*directory itself*, so once the directory exists it is never refreshed:
+if it is left incomplete (e.g. only the `*.dir` directories are
+present), every installer packaged afterwards ships it incomplete, and
+the installed server dies at startup with:
+
+```
+(EE) XKB: Couldn't open rules file ...\xkbdata\rules\xorg
+```
+
+Complete (or regenerate) it manually, then repackage:
+
+```bash
+cd xorg-server/xkeyboard-config
+./build.sh
+ls ../xkbdata/rules/xorg   # verify
 ```
 
 ### 5.3 Build Outputs
