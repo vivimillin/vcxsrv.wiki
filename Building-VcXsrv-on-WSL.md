@@ -297,9 +297,9 @@ Remove via Windows "Apps & features" or delete `C:\gnuwin32`.
 ### 6.2 Remove WSL Tools
 
 ```bash
-python3 -m pip uninstall strenum
 sudo apt remove gperf
 sudo apt remove meson
+python3 -m pip uninstall strenum
 ```
 
 ### 6.3 Uninstall Python Packages
