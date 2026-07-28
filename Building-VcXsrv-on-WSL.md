@@ -135,7 +135,7 @@ sudo apt install meson
 # its Python 3.10 has no enum.StrEnum, and the xkeyboard-config build
 # fails at configure time with "python3 is missing modules: strenum".
 # (pip3 itself comes from: sudo apt install python3-pip)
-pip3 install strenum
+python3 -m pip install strenum
 ```
 
 ### 2.10 Install the GnuWin32 Utilities
@@ -297,6 +297,7 @@ Remove via Windows "Apps & features" or delete `C:\gnuwin32`.
 ### 6.2 Remove WSL Tools
 
 ```bash
+python3 -m pip uninstall strenum
 sudo apt remove gperf
 sudo apt remove meson
 ```
