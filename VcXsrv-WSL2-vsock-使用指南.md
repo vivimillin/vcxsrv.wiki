@@ -112,7 +112,7 @@ WantedBy=multi-user.target
 
 ### 六、限制与注意事项
 
-- **WSL 重启自愈**：`wsl --shutdown` 后重新启动发行版，服务端约 0.5–1 秒
+- **WSL 重启自愈**：`wsl --shutdown` 后重新启动发行版，服务端约 1–2 秒
   自动重绑到新 VM id（无需重启 VcXsrv）；socat 配 `forever,retry` 后自动重连。
 - **免 cookie**：vsock 连接按本地客户端处理（与 127.0.0.1 同级），
   默认不要求 MIT-MAGIC-COOKIE。只有绑定的那一个 VM 能到达该监听。
@@ -128,6 +128,6 @@ WantedBy=multi-user.target
 | 现象                                                  | 检查                                                                                                          |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `Can't open display: :0`                            | socat 是否在跑（`pgrep -a socat`）；DISPLAY 是否对应 socat 建的 socket（X0 ↔ `:0`）；删残留 `rm -f /tmp/.X11-unix/X0` 重启 socat |
-| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-wslvsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-wslvsock 会自动重绑，等 0.5–1 秒）                              |
+| socat `connect ... cid:2 port:106000 ... timed out` | VcXsrv 是否带 `-wslvsock` 启动；日志里 VM id 一行是否存在；WSL 重启后旧 GUID 失效（-wslvsock 会自动重绑，等 1–2 秒）                              |
 | 不确定走的哪条路                                            | 程序运行中 `ss --vsock \| grep '2:106000'` 应有 ESTAB；或用 `-nolisten tcp` 启动 VcXsrv 做排除法                            |
 | 完全没日志行                                              | 日志在 `%TEMP%\VCXSrv.<display>.log`；确认 WSL 在跑（任务管理器应有 "Vmmem WSL" 进程）                                         |

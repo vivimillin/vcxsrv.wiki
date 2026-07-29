@@ -12,6 +12,8 @@
 > - `0d17e2d5e` xtrans: fix hyperv listener ignoring the display number
 > - `edc667d1e` hw/xwin: add -vsock option for zero-config WSL2 Hyper-V socket support
 > - `7620fac16` hw/xwin: watch the WSL2 VM instance instead of polling the VM id
+> - `75b00f2b2` hw/xwin: gate the WSL2 VM id query on a running distro
+> - `7df0e61c1` hw/xwin: watch the WSL2 VM by presence, not process times
 
 ---
 
@@ -102,18 +104,18 @@ WSL2 (user runs one socat)                 Windows host
    (guest never needs      port 106000+n  |  ServiceId={106000+display}-  |
     any GUID)                             |   facb-11e6-bd58-...          |
                                           |  worker thread: watch VM      |
-                                          |  instance -> OsTimer: rebind  |
+                                          |  presence -> OsTimer: rebind  |
                                           +-------------------------------+
 ```
 
-Three commits, three separable layers:
+Three commits, three separable layers (plus two later watcher fixes, §6):
 
 1. **xtrans bug fix** (display offset): `:0` keeps 106000, `:1` gets 106001
 2. **`-wslvsock` auto-configuration**: preinit binds the current WSL2 VM id,
    unprivileged; default (no `-wslvsock`/`-vmid`/`-listen hyperv`) is now
    *not* to listen at all
-3. **Self-healing watcher**: worker thread watches the VM *instance*
-   (free), main-thread timer rebinds only when it changed
+3. **Self-healing watcher**: worker thread watches the VM's *presence*
+   (free), main-thread timer rebinds only after a VM boot
 
 ## 3. Modified File Summary
 
@@ -163,10 +165,11 @@ Three commits, three separable layers:
    call `_XSERVTransNoListen("hyperv")` (closes the default wildcard
    listener) and return.
 2. **`-wslvsock` with `-vmid`**: manual mode wins; log and return.
-3. **`-wslvsock`**: if a `vmmemWSL` process exists, query the VM id via
-   `wsl.exe -- wslinfo --vm-id` (captured through a pipe, `CREATE_NO_WINDOW`,
-   5 s timeout), validate the 36-char GUID strictly, then
-   `_XSERVTransSetHyperVVmId("{guid}")`.
+3. **`-wslvsock`**: if a `vmmemWSL` process exists, find the first Running
+   WSL2 distro via `wsl.exe -l -v` (a pure service-side query) and query
+   the VM id through it: `wsl.exe -d <distro> -- wslinfo --vm-id`
+   (captured through a pipe, `CREATE_NO_WINDOW`, 5 s timeout). Validate
+   the 36-char GUID strictly, then `_XSERVTransSetHyperVVmId("{guid}")`.
 4. Any failure → `_XSERVTransNoListen("hyperv")` + one `ErrorF` line; TCP
    is never affected. The watcher still starts, so the listener appears
    automatically once a WSL2 VM starts.
@@ -229,41 +232,44 @@ runs *after* `OsVendorPreInit`.
 
 ---
 
-## 6. Step Three: Watcher Optimization
+## 6. Step Three: the Watcher
 
-First version queried the VM id — i.e. **spawned a `wsl.exe` process** —
-on every 2 s poll while the VM was running. The optimization tracks the
-`vmmemWSL` process instead:
+The watcher should only query the VM id when it could have changed — after
+a VM boot — because every query spawns a `wsl.exe` process. The final
+design tracks nothing but the *presence* of the `vmmemWSL` process (a
+free Toolhelp scan every 0.5 s):
 
-```c
-typedef struct {
-    DWORD pid;
-    ULONGLONG creationTime;     /* 0 when unavailable */
-} winWslVmInfo;
-```
+- **VM gone** → its next appearance is a new boot → re-query once
+- **VM present, listener bound** → nothing at all: **zero process
+  spawns**, so the server never disturbs the WSL instance/VM idle
+  timeouts
+- **VM present, unbound** → poll `wsl.exe -l -v` once a second until a
+  distro is Running, then query once
 
-Per poll (~0.5 s, pure in-process API calls):
+Two properties make presence sufficient: the VM id only changes at boot,
+and a WSL boot always takes far longer than one poll interval, so a
+disappearance→reappearance edge cannot be missed. The listener follows a
+WSL restart within ~1–2 s of the first distro coming up.
 
-```c
-        if (!winWslVmInstance(&curVm)) { lastVm = {0,0}; continue; }
+If a posted id has not been applied yet (the bind keeps failing, e.g. the
+port is taken by another program), the worker stops querying and waits:
+the main thread retries the bind by itself at zero cost, and re-querying
+would spawn wslinfo into the distro for nothing.
 
-        if (curVm.creationTime != 0 &&
-            curVm.pid == lastVm.pid &&
-            curVm.creationTime == lastVm.creationTime)
-            continue;           /* same VM instance: nothing to do */
+### 6.1 Follow-up fixes
 
-        if (!winWslQueryVmId(guid))     /* VM instance changed (or first
-                                           poll / data unavailable) */
-            continue;                   /* still booting: retry next poll */
-        lastVm = curVm;
-        /* compare with bound guid, post dirty flag if different */
-```
-
-Result: while the VM runs unchanged, **zero process spawns**; when the VM
-restarts, the new instance (different pid/creation time) triggers exactly
-one `wsl.exe -- wslinfo --vm-id`. The lower cost allowed shortening poll
-and timer intervals from 2 s/1 s to 0.5 s/0.5 s — the listener now follows
-a WSL restart in ~1.5 s worst case.
+- **Gate on a Running distro** (`75b00f2b2`): wslinfo runs *inside* a
+  distro, so a blind query could boot a stopped one or stall against a
+  booting one. Every query now goes through the first distro that
+  `wsl.exe -l -v` reports as Running (skipping WSL1, which has no VM).
+- **Presence, not process times** (`7df0e61c1`): the first optimization
+  tracked the vmmemWSL pid + creation time and only re-queried when the
+  instance changed. In practice `OpenProcess()` on vmmemWSL fails with
+  ACCESS_DENIED for unprivileged users, so the "instance changed" test
+  was permanently true and the worker spawned `wsl.exe` twice a second.
+  Each wslinfo run resets the distro's idle timeout (~15 s), so the WSL2
+  instance and VM never retired while the server ran. Presence edge
+  detection has no such failure mode.
 
 ---
 
@@ -295,12 +301,16 @@ the main thread to a flag check (nanoseconds); spawning and waiting happen
 on the worker. The rebind itself (close + socket + bind + listen) is
 microseconds.
 
-### 7.4 Why Pid + Creation Time
+### 7.4 Why Presence, Not Pid + Creation Time
 
-Pids are recycled; a new `vmmemWSL` could reuse an old pid. The creation
-time (`GetProcessTimes`) disambiguates. When `OpenProcess` fails (e.g.
-permissions), `creationTime` stays 0 and the code degrades to querying the
-VM id every poll — same behavior as the unoptimized version.
+Pids are recycled, so the original design disambiguated a restarted
+`vmmemWSL` by its creation time (`GetProcessTimes`). That needs
+`OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)` on the vmmemWSL process,
+which fails with ACCESS_DENIED for unprivileged users — and the
+"harmless" degradation (creation time 0 → re-query every poll) turned out
+to pin the whole WSL2 VM alive (see §6.1). Presence edge detection needs
+no privileges and cannot silently degrade: the scan either sees the
+process or it does not.
 
 ### 7.5 Port Convention: Why Keep 106000
 
@@ -326,7 +336,7 @@ listener — no wildcard exposure.
 
 socat's `VSOCK-CONNECT` runs **per accepted client** in a forked child —
 never at startup. With `forever,retry=10,interval=2`, a client connecting
-during the ~1.5–3.5 s rebind gap simply waits while the child retries
+during the ~1–2 s rebind gap simply waits while the child retries
 (~20 s window); the listener itself never dies. So the documented relay
 line makes the WSL-restart race practically invisible to users.
 
@@ -355,6 +365,7 @@ Windows 11 + Store WSL2 (Ubuntu):
 | 5 | Default (no flags) | vsock connect times out; TCP 6012 LISTENING (regression-free) |
 | 6 | WSL VM restarted while servers kept running | Both instances logged `vsock listener rebound to WSL2 VM <new-guid>`; clients reconnected successfully |
 | 7 | Post-optimization smoke test | Build clean (0 warnings); bind + xeyes + `ESTAB` all pass |
+| 8 | All WSL sessions closed with the server running | Instance `Stopped` in ~15 s, `vmmemWSL` exits in ~75 s (idle retirement undisturbed); no periodic `wsl.exe` spawned by the server |
 
 Useful verification one-liners:
 

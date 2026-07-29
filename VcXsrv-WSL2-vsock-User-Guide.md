@@ -126,7 +126,7 @@ services are accepted depends on the host configuration — test it.
 
 - **Self-healing across WSL restarts**: after `wsl --shutdown`, once a
   distro starts again the server automatically rebinds to the new VM id
-  within about 0.5–1 seconds (no need to restart VcXsrv); with
+  within about 1–2 seconds (no need to restart VcXsrv); with
   `forever,retry`, socat reconnects automatically.
 - **No cookie**: vsock connections are treated as local clients (same trust
   level as 127.0.0.1); MIT-MAGIC-COOKIE is not required by default. Only
@@ -146,6 +146,6 @@ services are accepted depends on the host configuration — test it.
 | Symptom                                             | What to check                                                                                                                                                       |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Can't open display: :0`                            | Is socat running (`pgrep -a socat`)? Does DISPLAY match the socket socat created (X0 ↔ `:0`)? Remove the stale socket (`rm -f /tmp/.X11-unix/X0`) and restart socat |
-| socat `connect ... cid:2 port:106000 ... timed out` | Was VcXsrv started with `-wslvsock`? Is the VM id line in the log? After a WSL restart the old GUID is stale (`-wslvsock` rebinds automatically — wait 0.5–1 seconds)       |
+| socat `connect ... cid:2 port:106000 ... timed out` | Was VcXsrv started with `-wslvsock`? Is the VM id line in the log? After a WSL restart the old GUID is stale (`-wslvsock` rebinds automatically — wait 1–2 seconds)       |
 | Not sure which path you are on                      | While the app runs, `ss --vsock \| grep '2:106000'` should show ESTAB; or start VcXsrv with `-nolisten tcp` to rule TCP out                                         |
 | No log lines at all                                 | The log is `%TEMP%\VCXSrv.<display>.log`; make sure WSL is running (Task Manager should show a "Vmmem WSL" process)                                                 |

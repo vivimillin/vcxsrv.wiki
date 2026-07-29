@@ -12,6 +12,8 @@
 > - `0d17e2d5e` xtrans: fix hyperv listener ignoring the display number
 > - `edc667d1e` hw/xwin: add -vsock option for zero-config WSL2 Hyper-V socket support
 > - `7620fac16` hw/xwin: watch the WSL2 VM instance instead of polling the VM id
+> - `75b00f2b2` hw/xwin: gate the WSL2 VM id query on a running distro
+> - `7df0e61c1` hw/xwin: watch the WSL2 VM by presence, not process times
 
 ---
 
@@ -95,18 +97,18 @@ WSL2（用户跑一条 socat）                  Windows 宿主
 +------------------------+  cid 2 = 宿主  |  VmId={VM GUID}               |
   （guest 侧无需任何 GUID） 端口 106000+n  |  ServiceId={106000+display}-  |
                                           |   facb-11e6-bd58-…            |
-                                          |  worker 线程：监视 VM 实例     |
-                                          |  → OsTimer：重绑               |
+                                          |  worker 线程：监视 VM         |
+                                          |  存在性 → OsTimer：重绑       |
                                           +-------------------------------+
 ```
 
-三个提交，三个可分离的层次：
+三个提交，三个可分离的层次（外加两处 watcher 后续修复，见 §6）：
 
 1. **xtrans bug 修复**（display 偏移）：`:0` 保持 106000，`:1` 得 106001
 2. **`-wslvsock` 自动配置**：preinit 免管理员绑定当前 WSL2 VM id；默认
    （无 `-wslvsock`/`-vmid`/`-listen hyperv`）改为**不监听**
-3. **自愈 watcher**：worker 线程监视 VM *实例*（零成本），主线程计时器
-   仅在实例变化时重绑
+3. **自愈 watcher**：worker 线程监视 VM *是否存在*（零成本），主线程
+   计时器仅在 VM 重启后重绑
 
 ## 3. 修改文件清单
 
@@ -154,8 +156,9 @@ WSL2（用户跑一条 socat）                  Windows 宿主
 1. **无 `-wslvsock`**：除非用户传了 `-vmid` 或 `-listen hyperv`，调用
    `_XSERVTransNoListen("hyperv")`（关掉默认 wildcard 监听）并返回。
 2. **`-wslvsock` 且有 `-vmid`**：手动模式优先；记日志并返回。
-3. **`-wslvsock`**：若存在 `vmmemWSL` 进程，经
-   `wsl.exe -- wslinfo --vm-id` 查询 VM id（管道捕获、`CREATE_NO_WINDOW`、
+3. **`-wslvsock`**：若存在 `vmmemWSL` 进程，先经 `wsl.exe -l -v`（纯
+   服务侧查询）找到第一个 Running 的 WSL2 发行版，经它查询 VM id：
+   `wsl.exe -d <distro> -- wslinfo --vm-id`（管道捕获、`CREATE_NO_WINDOW`、
    5 秒超时），严格校验 36 字符 GUID，然后
    `_XSERVTransSetHyperVVmId("{guid}")`。
 4. 任一失败 → `_XSERVTransNoListen("hyperv")` + 一行 `ErrorF`；TCP 不受
@@ -216,38 +219,38 @@ watcher 在 `InitOutput` 末尾启动（`serverGeneration == 1` 门控），因�
 
 ---
 
-## 6. 第三步：watcher 优化
+## 6. 第三步：watcher
 
-初版每 2 秒轮询都查询 VM id——即**每次都 spawn 一个 `wsl.exe` 进程**
-（只要 VM 在跑）。优化后改为跟踪 `vmmemWSL` 进程本身：
+watcher 应只在 VM id 可能变化时——即 VM 重启后——才去查询，因为每次
+查询都要 spawn 一个 `wsl.exe` 进程。最终设计只跟踪 `vmmemWSL` 进程
+**是否存在**（每 0.5 秒一次零成本 Toolhelp 扫描）：
 
-```c
-typedef struct {
-    DWORD pid;
-    ULONGLONG creationTime;     /* 0 when unavailable */
-} winWslVmInfo;
-```
+- **VM 消失** → 下次出现即是新一次启动 → 重新查询一次
+- **VM 在，监听已绑定** → 什么都不做：**零进程 spawn**，服务端绝不
+  干扰 WSL 实例/VM 的 idle 退休计时
+- **VM 在，未绑定** → 每秒一次 `wsl.exe -l -v`，直到有发行版
+  Running，再查询一次
 
-每拍（~0.5 秒，纯进程内 API 调用）：
+两点使"存在性"充分：VM id 只在启动时变化；且 WSL 启动耗时远大于一个
+轮询间隔，"消失→出现"边沿不可能漏检。WSL 重启后，监听在第一个发行版
+起来后 ~1–2 秒跟随到位。
 
-```c
-        if (!winWslVmInstance(&curVm)) { lastVm = {0,0}; continue; }
+若投递的 id 尚未被应用（绑定持续失败，如端口被其他程序占用），worker
+停止查询静候：主线程会零成本自行重试绑定，重复查询只会白白往发行版里
+spawn wslinfo。
 
-        if (curVm.creationTime != 0 &&
-            curVm.pid == lastVm.pid &&
-            curVm.creationTime == lastVm.creationTime)
-            continue;           /* same VM instance: nothing to do */
+### 6.1 后续修复
 
-        if (!winWslQueryVmId(guid))     /* VM instance changed (or first
-                                           poll / data unavailable) */
-            continue;                   /* still booting: retry next poll */
-        lastVm = curVm;
-        /* compare with bound guid, post dirty flag if different */
-```
-
-效果：VM 稳定运行期间**零进程 spawn**；VM 重启（pid/创建时间变化）时
-才恰好触发一次 `wsl.exe -- wslinfo --vm-id`。成本下降使轮询与计时器
-间隔得以从 2s/1s 降到 0.5s/0.5s——WSL 重启后监听最坏 ~1.5 秒跟随到位。
+- **查询门控在 Running 发行版**（`75b00f2b2`）：wslinfo 在发行版*内部*
+  执行，盲目查询可能引导启动已停止的发行版、或卡在正在启动的发行版上。
+  现在所有查询都经过 `wsl.exe -l -v` 报告为 Running 的第一个发行版
+  （跳过没有 VM 的 WSL1）。
+- **存在性取代进程时间**（`7df0e61c1`）：初版优化用 vmmemWSL 的
+  pid + 创建时间识别实例、仅在实例变化时查询。实际环境中
+  `OpenProcess()` 对 vmmemWSL 恒失败（ACCESS_DENIED，免权限用户），
+  导致"实例已变化"判定恒真，worker 每秒 spawn 两次 `wsl.exe`；每次
+  wslinfo 都会重置发行版的 idle 计时（~15 秒），于是服务端运行期间
+  WSL2 实例与 VM 永不退休。存在性边沿检测没有这种失效模式。
 
 ---
 
@@ -275,12 +278,14 @@ VM；只有在 VM 已在跑时才 spawn `wsl.exe`。
 卡顿一次。拆分后主线程只做标志位检查（纳秒级）；spawn 与等待全在
 worker。重绑动作本身（close + socket + bind + listen）为微秒级。
 
-### 7.4 为什么用 pid + 创建时间
+### 7.4 为什么用存在性而不是 pid + 创建时间
 
-pid 会被复用，新的 `vmmemWSL` 可能拿到旧 pid；创建时间
-（`GetProcessTimes`）可消歧。`OpenProcess` 失败（如权限）时
-`creationTime` 保持 0，代码退化为每拍查询 VM id——与未优化版本行为
-一致。
+pid 会被复用，原设计用创建时间（`GetProcessTimes`）消歧重启后的
+`vmmemWSL`。但这需要对 vmmemWSL 执行
+`OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`——免权限用户恒
+ACCESS_DENIED；原本"无害"的退化（创建时间为 0 → 每拍都查询）实际会
+把整个 WSL2 VM 钉活（见 §6.1）。存在性边沿检测不需要任何权限，也不
+可能静默退化：进程要么在，要么不在。
 
 ### 7.5 端口约定：为什么保留 106000
 
@@ -303,7 +308,7 @@ vsock 连接映射为 `FamilyLocal`（与 127.0.0.1 同级信任），默认免 
 ### 7.8 socat `retry` 语义（那个其实不是问题的竞态）
 
 socat 的 `VSOCK-CONNECT` 在 **fork 出的子进程里按客户端逐个发起**——
-启动时根本不连接。配 `forever,retry=10,interval=2` 后，在 ~1.5–3.5 秒
+启动时根本不连接。配 `forever,retry=10,interval=2` 后，在 ~1–2 秒
 重绑缝隙内连入的客户端只是等待子进程重试（~20 秒窗口）；监听器本身
 不死。因此文档中的转发命令让 WSL 重启竞态对用户实际不可见。
 
@@ -331,6 +336,7 @@ socat 的 `VSOCK-CONNECT` 在 **fork 出的子进程里按客户端逐个发起*
 | 5 | 默认（无参数） | vsock 连接超时；TCP 6012 LISTENING（无回归） |
 | 6 | 服务端运行期间 WSL VM 真实重启 | 两实例均记录 `vsock listener rebound to WSL2 VM <new-guid>`；客户端重连成功 |
 | 7 | 优化后冒烟测试 | 构建零警告；绑定 + xeyes + `ESTAB` 全部通过 |
+| 8 | 服务端运行期间关闭全部 WSL 会话 | 实例 ~15 秒 Stopped、`vmmemWSL` ~75 秒退出（idle 退休不受扰）；服务端无周期性 `wsl.exe` spawn |
 
 实用的验证命令：
 
