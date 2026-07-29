@@ -8,10 +8,10 @@
 > **开发分支**：`https://github.com/vivimillin/vcxsrv/tree/feature/vsock-wsl2`
 >
 > **提交**：
-> - `84ffd6e7b` hw/xwin: rename -vsock option to -wslvsock
 > - `0d17e2d5e` xtrans: fix hyperv listener ignoring the display number
 > - `edc667d1e` hw/xwin: add -vsock option for zero-config WSL2 Hyper-V socket support
 > - `7620fac16` hw/xwin: watch the WSL2 VM instance instead of polling the VM id
+> - `84ffd6e7b` hw/xwin: rename -vsock option to -wslvsock
 > - `75b00f2b2` hw/xwin: gate the WSL2 VM id query on a running distro
 > - `7df0e61c1` hw/xwin: watch the WSL2 VM by presence, not process times
 
