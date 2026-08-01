@@ -1,20 +1,16 @@
-Welcome to the vcxsrv wiki!
+## User Guide:
+
+- English: [[VcXsrv WSL2 vsock User Guide]]
+
+- Chinese: [[VcXsrv WSL2 vsock 使用指南]]
+
+---
 
 ## How-to build:
 
 - English: [[Building VcXsrv on WSL]]
 
 - Chinese: [[基于 WSL 的 VcXsrv 编译指南]]
-
----
-
-## User Guide:
-
-### VcXsrv WSL2 vsock
-
-- English: [[VcXsrv WSL2 vsock User Guide]]
-
-- Chinese: [[VcXsrv WSL2 vsock 使用指南]]
 
 ---
 
