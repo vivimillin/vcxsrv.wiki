@@ -26,6 +26,10 @@ Welcome to the vcxsrv wiki!
 
 - Chinese: [[VcXsrv SDL2 Relative Mouse Mode 修复]]
 
+- English: [[VcXsrv Empty Cursor Hide Fix]]
+
+- Chinese: [[VcXsrv Empty Cursor Hide 修复]]
+
 ### `feature/vsock-wsl2` Implementation Notes
 
 - English: [[VcXsrv WSL2 vsock Fix]]
