@@ -1,6 +1,6 @@
 # VcXsrv Empty Cursor Hide Fix
 
-> **Objective**: Fix VcXsrv's handling of empty (all-zero mask) X cursors. The X protocol defines such cursors as fully transparent, and X clients rely on this to hide the pointer; VcXsrv instead leaves the previous cursor image on screen. SDL's seamless mouse mode (e.g. dosbox-staging) is one visible victim.
+> **Objective**: Fix VcXsrv's handling of empty (all-zero mask) X cursors. The X protocol defines such cursors as fully transparent, and X clients rely on this to hide the cursor; VcXsrv instead leaves the previous cursor image on screen. SDL's seamless mouse mode (e.g. dosbox-staging) is one visible victim.
 > 
 > **Date**: 2026-08-01  
 > **Upstream**: `https://github.com/marchaesen/vcxsrv`  
@@ -13,11 +13,11 @@
 
 ### 1.1 Symptom
 
-VcXsrv does not implement the X protocol semantics of empty cursors: when a client hides the pointer by defining an all-zero-mask cursor, the pointer stays visible and keeps showing the previously set cursor image (the X `left_ptr` arrow -- rendered as a small black arrow, especially noticeable on high-DPI screens). Any client using this standard hiding technique is affected. A typical one is SDL's seamless mouse mode, where dosbox-staging draws its own guest cursor and expects the host pointer to disappear.
+VcXsrv does not implement the X protocol semantics of empty cursors: when a client hides the cursor by defining an all-zero-mask cursor, the cursor stays visible and keeps showing the previously set cursor image (the X `left_ptr` arrow -- rendered as a small black arrow, especially noticeable on high-DPI screens). Any client using this standard hiding technique is affected. A typical one is SDL's seamless mouse mode, where dosbox-staging draws its own guest cursor and expects the host pointer to disappear.
 
-### 1.2 How X Clients Hide the Pointer
+### 1.2 How X Clients Hide the Cursor
 
-SDL hides the pointer by defining a 1x1, all-zero pixmap cursor:
+SDL hides the cursor by defining a 1x1, all-zero pixmap cursor:
 
 ```
 dosbox-staging update_cursor_visibility()   // seamless: host pointer must hide
@@ -80,7 +80,7 @@ SDL_HideCursor()
     → XDefineCursor(1x1 all-zero cursor)
     → mipointer passes it through (showTransparent = TRUE)
     → winLoadCursor() → fully transparent Win32 cursor
-    → SetCursor() → pointer actually invisible
+    → SetCursor() → cursor actually invisible
 ```
 
 Neither change touches the `ShowCursor` reference counter, so there is no interaction with the grab hook (ClipCursor/ShowCursor), `-swcursor`, or `WM_SETCURSOR` handling.
@@ -91,7 +91,7 @@ Minimal repro: an X client that maps a window and defines a 1x1 all-zero pixmap 
 
 | Case | Expected |
 | --- | --- |
-| Before fix | Pointer stays visible inside the window (small black arrow) |
-| After fix | Pointer becomes fully invisible inside the window |
+| Before fix | Cursor stays visible inside the window (small black arrow) |
+| After fix | Cursor becomes fully invisible inside the window |
 | Normal cursors (root window, title bars, xterm) | Unchanged |
 | Relative mouse mode (grab hook, ClipCursor) | Unaffected |
