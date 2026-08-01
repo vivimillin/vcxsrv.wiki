@@ -1,6 +1,6 @@
 # VcXsrv Empty Cursor Hide 修复
 
-> **目标**: 修复 VcXsrv 对 X 协议空光标（empty cursor，mask 全零）语义的实现缺陷。协议规定此类光标完全透明，X 客户端借此隐藏指针；VcXsrv 却把旧光标图像留在屏幕上。SDL 的 seamless 鼠标模式（如 dosbox-staging）是受影响的典型场景。
+> **目标**: 修复 VcXsrv 对 X 协议空光标（empty cursor，mask 全零）语义的实现缺陷。协议规定此类光标完全透明，X 客户端借此隐藏光标；VcXsrv 却把旧光标图像留在屏幕上。SDL 的 seamless 鼠标模式（如 dosbox-staging）是受影响的典型场景。
 > 
 > **日期**: 2026-08-01  
 > **上游仓库**: `https://github.com/marchaesen/vcxsrv`  
@@ -13,11 +13,11 @@
 
 ### 1.1 现象
 
-VcXsrv 未实现 X 协议的空光标语义：当客户端通过定义 mask 全零的光标来隐藏指针时，指针依然可见，继续显示此前设置的光标图像（X `left_ptr` 箭头——在高 DPI 屏幕上呈现为一个显眼的黑色小箭头）。所有使用这一标准隐藏手法的客户端都受影响。典型场景是 SDL 的 seamless 鼠标模式：dosbox-staging 由客户机画面自绘光标，要求宿主机指针消失。
+VcXsrv 未实现 X 协议的空光标语义：当客户端通过定义 mask 全零的光标来隐藏光标时，光标依然可见，继续显示此前设置的光标图像（X `left_ptr` 箭头——在高 DPI 屏幕上呈现为一个显眼的黑色小箭头）。所有使用这一标准隐藏手法的客户端都受影响。典型场景是 SDL 的 seamless 鼠标模式：dosbox-staging 由客户机画面自绘光标，要求宿主机指针消失。
 
-### 1.2 X 客户端如何隐藏指针
+### 1.2 X 客户端如何隐藏光标
 
-SDL 通过定义一个 1×1、全零的 pixmap 光标来隐藏指针：
+SDL 通过定义一个 1×1、全零的 pixmap 光标来隐藏光标：
 
 ```
 dosbox-staging update_cursor_visibility()   // seamless：宿主指针必须隐藏
@@ -80,7 +80,7 @@ SDL_HideCursor()
     → XDefineCursor(1×1 全零光标)
     → mipointer 放行（showTransparent = TRUE）
     → winLoadCursor() → 全透明 Win32 光标
-    → SetCursor() → 指针真正不可见
+    → SetCursor() → 光标真正不可见
 ```
 
 两处修改都不触碰 `ShowCursor` 引用计数，与 grab hook（ClipCursor/ShowCursor）、`-swcursor`、`WM_SETCURSOR` 处理均无交互。
@@ -91,7 +91,7 @@ SDL_HideCursor()
 
 | 场景 | 预期结果 |
 | --- | --- |
-| 修复前 | 窗口内指针保持可见（黑色小箭头） |
-| 修复后 | 窗口内指针完全不可见 |
+| 修复前 | 窗口内光标保持可见（黑色小箭头） |
+| 修复后 | 窗口内光标完全不可见 |
 | 正常光标（root 窗口、标题栏、xterm） | 不受影响 |
 | Relative mouse mode（grab hook、ClipCursor） | 不受影响 |
