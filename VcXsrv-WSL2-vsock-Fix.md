@@ -6,14 +6,6 @@
 > **Upstream**: `https://github.com/marchaesen/vcxsrv`  
 > **Issue**: [#80](https://github.com/marchaesen/vcxsrv/issues/80) | **PR**: TBD  
 > **Dev Branch**: `https://github.com/vivimillin/vcxsrv/tree/feature/vsock-wsl2`
->
-> **Commits**:
-> - `0d17e2d5e` xtrans: fix hyperv listener ignoring the display number
-> - `edc667d1e` hw/xwin: add -vsock option for zero-config WSL2 Hyper-V socket support
-> - `7620fac16` hw/xwin: watch the WSL2 VM instance instead of polling the VM id
-> - `84ffd6e7b` hw/xwin: rename -vsock option to -wslvsock
-> - `75b00f2b2` hw/xwin: gate the WSL2 VM id query on a running distro
-> - `7df0e61c1` hw/xwin: watch the WSL2 VM by presence, not process times
 
 ---
 
@@ -258,11 +250,11 @@ would spawn wslinfo into the distro for nothing.
 
 ### 6.1 Follow-up fixes
 
-- **Gate on a Running distro** (`75b00f2b2`): wslinfo runs *inside* a
+- **Gate on a Running distro**: wslinfo runs *inside* a
   distro, so a blind query could boot a stopped one or stall against a
   booting one. Every query now goes through the first distro that
   `wsl.exe -l -v` reports as Running (skipping WSL1, which has no VM).
-- **Presence, not process times** (`7df0e61c1`): the first optimization
+- **Presence, not process times**: the first optimization
   tracked the vmmemWSL pid + creation time and only re-queried when the
   instance changed. In practice `OpenProcess()` on vmmemWSL fails with
   ACCESS_DENIED for unprivileged users, so the "instance changed" test

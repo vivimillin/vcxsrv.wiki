@@ -6,14 +6,6 @@
 > **上游**：`https://github.com/marchaesen/vcxsrv`  
 > **Issue**：[#80](https://github.com/marchaesen/vcxsrv/issues/80) | **PR**：待定  
 > **开发分支**：`https://github.com/vivimillin/vcxsrv/tree/feature/vsock-wsl2`
->
-> **提交**：
-> - `0d17e2d5e` xtrans: fix hyperv listener ignoring the display number
-> - `edc667d1e` hw/xwin: add -vsock option for zero-config WSL2 Hyper-V socket support
-> - `7620fac16` hw/xwin: watch the WSL2 VM instance instead of polling the VM id
-> - `84ffd6e7b` hw/xwin: rename -vsock option to -wslvsock
-> - `75b00f2b2` hw/xwin: gate the WSL2 VM id query on a running distro
-> - `7df0e61c1` hw/xwin: watch the WSL2 VM by presence, not process times
 
 ---
 
@@ -241,11 +233,11 @@ spawn wslinfo。
 
 ### 6.1 后续修复
 
-- **查询门控在 Running 发行版**（`75b00f2b2`）：wslinfo 在发行版*内部*
+- **查询门控在 Running 发行版**：wslinfo 在发行版*内部*
   执行，盲目查询可能引导启动已停止的发行版、或卡在正在启动的发行版上。
   现在所有查询都经过 `wsl.exe -l -v` 报告为 Running 的第一个发行版
   （跳过没有 VM 的 WSL1）。
-- **存在性取代进程时间**（`7df0e61c1`）：初版优化用 vmmemWSL 的
+- **存在性取代进程时间**：初版优化用 vmmemWSL 的
   pid + 创建时间识别实例、仅在实例变化时查询。实际环境中
   `OpenProcess()` 对 vmmemWSL 恒失败（ACCESS_DENIED，免权限用户），
   导致"实例已变化"判定恒真，worker 每秒 spawn 两次 `wsl.exe`；每次
