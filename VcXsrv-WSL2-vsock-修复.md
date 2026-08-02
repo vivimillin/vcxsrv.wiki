@@ -27,8 +27,9 @@ Hyper-V vsock 完全绕过网络栈，是此场景的理想传输——而且 Vc
 
 ### 1.2 已存在的部分
 
-`hyperv` xtrans 传输经例行上游同步进入本仓库（libxtrans ~2020，面向 WSL
-场景），并已被编译进服务端（`include/dix-config.h` → `HYPERV 1`）：
+`hyperv` xtrans 传输是 VcXsrv 的本地功能（`c02a939e6`，2021-01，遵循 
+X410 公开的 service-GUID 约定），已编译进服务端（`include/dix-config.h`
+ → `HYPERV 1`）：
 
 | 部件 | 位置 | 状态 |
 | ---- | ---- | ---- |
