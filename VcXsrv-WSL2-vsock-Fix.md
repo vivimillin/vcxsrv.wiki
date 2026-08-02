@@ -29,9 +29,9 @@ work for WSL2.
 
 ### 1.2 What Already Existed
 
-The `hyperv` xtrans transport arrived via routine upstream sync
-(libxtrans ~2020, motivated by WSL scenarios) and is compiled in
-(`include/dix-config.h` → `HYPERV 1`):
+The hyperv xtrans transport is a VcXsrv-local addition (c02a939e6, 
+2021-01) that follows X410's published service-GUID convention, 
+and is compiled in (`include/dix-config.h` → `HYPERV 1`):
 
 | Piece | Location | Status |
 | ----- | -------- | ------ |
