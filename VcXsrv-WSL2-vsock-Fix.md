@@ -4,7 +4,7 @@
 >
 > **Date**: 2026-07-23  
 > **Upstream**: `https://github.com/marchaesen/vcxsrv`  
-> **Issue**: [#80](https://github.com/marchaesen/vcxsrv/issues/80) | **PR**: TBD  
+> **Issue**: [#80](https://github.com/marchaesen/vcxsrv/issues/80) | **PR**: [#81](https://github.com/marchaesen/vcxsrv/pull/81)  
 > **Dev Branch**: `https://github.com/vivimillin/vcxsrv/tree/feature/vsock-wsl2`
 
 ---

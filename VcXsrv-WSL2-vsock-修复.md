@@ -4,7 +4,7 @@
 >
 > **日期**：2026-07-23  
 > **上游**：`https://github.com/marchaesen/vcxsrv`  
-> **Issue**：[#80](https://github.com/marchaesen/vcxsrv/issues/80) | **PR**：待定  
+> **Issue**：[#80](https://github.com/marchaesen/vcxsrv/issues/80) | **PR**：[#81](https://github.com/marchaesen/vcxsrv/pull/81)  
 > **开发分支**：`https://github.com/vivimillin/vcxsrv/tree/feature/vsock-wsl2`
 
 ---
